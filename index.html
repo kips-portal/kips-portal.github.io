@@ -13,6 +13,21 @@ th{background:var(--i);color:#fff;position:sticky;top:0}td.n{text-align:left}
 td input{width:100%;min-width:52px;border:0}td select{border:0}
 .N{background:var(--g)}.L,.A{background:#f4a3a3}.S{background:var(--y)}
 @media print{nav,.bar,button{display:none}.w{max-height:none;overflow:visible}th{color:#000;background:#eee}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:landscape;margin:8mm}}
+
+body{background:linear-gradient(160deg,#e6f0fc,#f3f5f9 55%,#dbe8fb) fixed;color:#0a1c3d;padding-left:220px;font-family:"Segoe UI",system-ui,sans-serif}
+#nav{position:fixed;inset:0 auto 0 0;width:220px;flex-direction:column;flex-wrap:nowrap;overflow:auto;background:linear-gradient(180deg,#050d22,#12305e);padding:14px 10px;color:#fff}
+#nav b{font-size:18px;padding:4px 10px 14px}#nav button{background:none;border:0;color:#fff;text-align:left;padding:9px 12px;border-radius:8px}#nav button:hover{background:#ffffff12}#nav button.on{background:#ffffff26}
+header{background:#ffffffb0;color:#0a1c3d;border:0;border-bottom:1px solid #d9e0ec;padding:14px 16px}h1{font-family:inherit}
+button,input,select{border-radius:7px}button{font-weight:600}
+.w,.card,.tile{background:#ffffffd9;border:1px solid #d9e0ec;border-radius:18px;box-shadow:0 8px 24px #0a1c3d14}
+th{background:#e3edfb;color:#4b5f82;font-size:11.5px;text-transform:uppercase}td{border-color:#e4eaf4}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0}
+.tile{padding:14px 16px;transition:transform .18s}.tile:hover{transform:translateY(-3px)}
+.tile small{display:block;color:#4b5f82;text-transform:uppercase;font-size:11px;letter-spacing:.08em}.tile b{font-size:28px;color:#1d4f91}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.card{padding:16px}.card h2{font-size:15px;margin:0 0 10px}
+.m{display:flex;gap:8px;align-items:center;margin:5px 0}.m span{width:110px}.m i{flex:1;height:8px;background:#e3edfb;border-radius:4px}.m i u{display:block;height:100%;background:#0069c0;border-radius:4px}
+@media(max-width:700px){body{padding-left:0}#nav{position:static;width:auto;flex-direction:row}}
+@media print{body{padding:0;background:#fff}#nav,header{display:none}}
 </style></head><body>
 <header><h1>KIPS College Sheikhupura</h1></header><nav id="nav"></nav><div class="bar" id="bar"></div><main id="m"></main>
 <script>
@@ -22,33 +37,46 @@ let D={t:seed.split(',').map((x,i)=>({id:i+1,n:'Prof. '+x.split(':')[0],s:x.spli
 try{D=JSON.parse(localStorage.getItem(KEY))||D}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('Storage full. Use Backup now.')}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const tabs=['Daily report','DCCR monthly','Late coming','Teacher attendance','Students','Teachers','Data'];
+const tabs=['Dashboard','Daily report','DCCR monthly','Late coming','Test late','Teacher attendance','Students','Absentee record','Reports','Teachers','Data'];
 let tab=tabs[0],date=today,month=today.slice(0,7),cls='',q='';
 const opt=(a,v)=>a.map(o=>`<option${o==v?' selected':''}>${esc(o)}</option>`).join('');
 const rec=(d,id)=>(D.day[d]||{})[id]||{};
 function period(){const[y,m]=month.split('-').map(Number),a=[];for(let d=new Date(y,m-2,26);d<=new Date(y,m-1,25);d.setDate(d.getDate()+1))a.push(new Date(d));return a}
 const table=(h,rows)=>`<div class="w"><table id="tb"><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows}</table></div>`;
 const tools='<button onclick="print()">Print / PDF</button><button onclick="xl()">Export Excel</button>';
-function xl(){if(!window.XLSX)return alert('Internet needed for Excel');const t=$('#tb').cloneNode(true);t.querySelectorAll('input,select').forEach(e=>e.replaceWith(e.value));XLSX.writeFile(XLSX.utils.table_to_book(t,{raw:true}),tab+' '+(tab=='Daily report'?date:tab=='Students'?cls:month)+'.xlsx')}
+function xl(){if(!window.XLSX)return alert('Internet needed for Excel');const t=$('#tb').cloneNode(true);t.querySelectorAll('input,select').forEach(e=>e.replaceWith(e.value));XLSX.writeFile(XLSX.utils.table_to_book(t,{raw:true}),tab+' '+(tab=='Daily report'?date:tab=='Students'?cls:tab=='Absentee record'||tab=='Reports'?date:month)+'.xlsx')}
 function draw(){
-$('#nav').innerHTML=tabs.map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';draw()">${t}</button>`).join('');
+D.inc??={};
+$('#nav').innerHTML='<b>KIPS Manager</b>'+tabs.map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';prof=null;draw()">${t}</button>`).join('');
 let b='',h='';
-if(tab=='Daily report'){
+if(tab=='Dashboard'){
+b=`<input type="date" value="${date}" onchange="date=this.value||today;draw()">`;
+const all=Object.values(D.cls).flat(),R=D.t.map(t=>rec(date,t.id)),cnt=(k,v)=>R.filter(x=>x[k]==v).length,mk=a=>a.map(x=>(x.a[date]||'').toUpperCase()).filter(Boolean),pc=a=>{const m=mk(a);return m.length?Math.round(100*m.filter(v=>v=='P'||v=='L').length/m.length):null},warn=all.filter(x=>isOff(x)||absN(x)>=5).sort((a,c)=>absN(c)-absN(a));
+const tile=(l,v)=>`<div class="tile"><small>${l}</small><b>${v}</b></div>`;
+h='<div class="tiles">'+[['Students',all.length],['Attendance',pc(all)==null?'Not marked':pc(all)+'%'],['Absent students',mk(all).filter(v=>v=='A').length],['Struck off',all.filter(isOff).length],['Teachers present',cnt('st','P')+' / '+D.t.length],['Teachers absent or leave',cnt('st','A')+cnt('st','L')],['DCCR missing',cnt('dccr','NO')],['Daybook missing',cnt('book','NO')]].map(x=>tile(...x)).join('')+'</div><div class="cols"><div class="card"><h2>Class attendance</h2>'+(Object.entries(D.cls).map(([c,l])=>`<div class="m"><span>${esc(c)}</span><i><u style="width:${pc(l)||0}%"></u></i>${pc(l)==null?'-':pc(l)+'%'}</div>`).join('')||'No classes yet')+'</div><div class="card"><h2>Students with 5+ absences</h2>'+(warn.slice(0,15).map(x=>`<div class="m"><span style="flex:1">${esc(x.n)} (${esc(x.r)})</span>${isOff(x)?'Struck off':absN(x)}</div>`).join('')||'None')+'</div></div>';
+}else if(tab=='Daily report'){
 b=`<input type="date" value="${date}" onchange="date=this.value||today;draw()"><button onclick="allOk()">Mark all present and OK</button>${tools}`;
-const f=(id,k,v,type)=>type?`<select onchange="set(${id},'${k}',this.value)">${opt(type,v)}</select>`:`<input ${k=='total'||k=='done'||k=='late'?'type="number" min="0"':''} value="${esc(v)}" onchange="set(${id},'${k}',this.value)">`;
-h=table(['Sr','Name','Subject','Daybook','DCCR','Absent/Leave','Late (min)','Discipline duty','Total lectures','Delivered','Replacement','Remarks'],D.t.map((t,i)=>{const r=rec(date,t.id);return`<tr><td>${i+1}</td><td class="n">${esc(t.n)}</td><td>${esc(t.s)}</td>`+[['book',['','OK','NO']],['dccr',['','OK','NO']],['st',['','P','A','L']],['late'],['duty'],['total'],['done'],['rep'],['rem']].map(([k,o])=>`<td class="${r[k]=='NO'?'N':r[k]=='A'||r[k]=='L'?'A':''}">${f(t.id,k,r[k]??'',o)}</td>`).join('')+'</tr>'}).join(''));
-}else if(['DCCR monthly','Late coming','Teacher attendance'].includes(tab)){
+const f=(id,k,v,type)=>type?`<select onchange="set(${id},'${k}',this.value)">${opt(type,v)}</select>`:`<input ${k=='total'||k=='done'||k=='late'||k=='test'||k=='calls'||k=='ans'?'type="number" min="0"':''} value="${esc(v)}" onchange="set(${id},'${k}',this.value)">`;
+h=table(['Sr','Name','Subject','Daybook','DCCR','Absent/Leave','Late lecture (min)','Late test (min)','Absentee record','Calls made','Calls attended','Call remarks','Discipline duty','Total lectures','Delivered','Replacement','Remarks'],D.t.map((t,i)=>{const r=rec(date,t.id);return`<tr><td>${i+1}</td><td class="n">${esc(t.n)}</td><td>${esc(t.s)}</td>`+[['book',['','OK','NO']],['dccr',['','OK','NO']],['st',['','P','A','L']],['late'],['test'],['abs',['','OK','NO']],['calls'],['ans'],['crem'],['duty'],['total'],['done'],['rep'],['rem']].map(([k,o])=>`<td class="${r[k]=='NO'?'N':r[k]=='A'||r[k]=='L'?'A':''}">${f(t.id,k,r[k]??'',o)}</td>`).join('')+'</tr>'}).join(''));
+}else if(['DCCR monthly','Late coming','Test late','Teacher attendance'].includes(tab)){
 b=`<span>Month ending 25th</span><input type="month" value="${month}" onchange="month=this.value||today.slice(0,7);draw()">${tools}`;
-const days=period(),k=tab[0],end=k=='D'?['Filled','Not filled','Leave']:k=='L'?['Total minutes','Times late']:['Present','Absent','Leave'];
-h=table(['Sr','Name','Subject',...days.map(d=>d.getDate()),...end],D.t.map((t,i)=>{const c={};let min=0,n=0;const cells=days.map(d=>{const r=rec(iso(d),t.id);let v='';if(k=='D')v=r.st=='L'||r.st=='A'?'L':r.dccr=='OK'?'Y':r.dccr=='NO'?'N':'';else if(k=='L'){v=+r.late||'';if(v){min+=v;n++}}else v=r.st||'';c[v]=(c[v]||0)+1;return`<td class="${!d.getDay()?'S':k=='L'?(v?'N':''):v}">${v||(!d.getDay()?'Su':'')}</td>`}).join('');const s=k=='D'?[c.Y,c.N,c.L]:k=='L'?[min,n]:[c.P,c.A,c.L];return`<tr><td>${i+1}</td><td class="n">${esc(t.n)}</td><td>${esc(t.s)}</td>${cells}${s.map(x=>`<td>${x||0}</td>`).join('')}</tr>`}).join(''));
+const days=period(),k=tab=='Test late'?'X':tab[0],end=k=='D'?['Filled','Not filled','Leave']:k=='L'||k=='X'?['Total minutes','Times late']:['Present','Absent','Leave'];
+h=table(['Sr','Name','Subject',...days.map(d=>d.getDate()),...end],D.t.map((t,i)=>{const c={};let min=0,n=0;const cells=days.map(d=>{const r=rec(iso(d),t.id);let v='';if(k=='D')v=r.st=='L'||r.st=='A'?'L':r.dccr=='OK'?'Y':r.dccr=='NO'?'N':'';else if(k=='L'||k=='X'){v=+r[k=='X'?'test':'late']||'';if(v){min+=v;n++}}else v=r.st||'';c[v]=(c[v]||0)+1;return`<td class="${!d.getDay()?'S':k=='L'||k=='X'?(v?'N':''):v}">${v||(!d.getDay()?'Su':'')}</td>`}).join('');const s=k=='D'?[c.Y,c.N,c.L]:k=='L'||k=='X'?[min,n]:[c.P,c.A,c.L];return`<tr><td>${i+1}</td><td class="n">${esc(t.n)}</td><td>${esc(t.s)}</td>${cells}${s.map(x=>`<td>${x||0}</td>`).join('')}</tr>`}).join(''));
 }else if(tab=='Students'){
 const names=Object.keys(D.cls);if(!D.cls[cls])cls=names[0]||'';
-b=`<select onchange="cls=this.value;draw()">${opt(names,cls)}</select><input type="date" value="${date}" onchange="date=this.value||today;draw()"><input placeholder="Search name or roll" value="${esc(q)}" onchange="q=this.value;draw()"><button onclick="addClass()">Add class</button><button onclick="addStu()">Add student</button><button onclick="allP()">All present</button><label><input type="checkbox" id="w" ${window.warn?'checked':''} onchange="warn=this.checked;draw()">5+ absences only</label>${tools}`;
-h=cls?table(['Roll','Name',date,'Present','Late','Absent','Attendance %','Warning',''],D.cls[cls].map((s,i)=>{const c={P:0,L:0,A:0};Object.values(s.a).forEach(v=>{v=v.toUpperCase();if(v in c)c[v]++});if(window.warn&&c.A<5||!(s.n+s.r).toLowerCase().includes(q.toLowerCase()))return'';const all=c.P+c.L+c.A,m=(s.a[date]||'').toUpperCase(),w=c.A>8?'STRUCK OFF':c.A>=7?'Warning 2':c.A>=5?'Warning 1':'';return`<tr><td>${esc(s.r)}</td><td class="n">${esc(s.n)}</td><td class="${m}"><select onchange="mark(${i},this.value)">${opt([...new Set(['','P','A','L',m])],m)}</select></td><td>${c.P}</td><td>${c.L}</td><td>${c.A}</td><td>${all?Math.round(100*(c.P+c.L)/all):''}</td><td class="${w?'A':''}">${w}</td><td><button onclick="delStu(${i})">Delete</button></td></tr>`}).join('')):'<p>No classes yet. Open Data and import your attendance Excel file.</p>';
+if(prof!=null&&D.cls[cls]?.[prof]){profile();return}
+b=`<input type="file" multiple accept=".xlsx,.xls,.csv" title="Upload student or attendance files" onchange="impAll(this.files)"><select onchange="cls=this.value;draw()">${opt(names,cls)}</select><input type="date" value="${date}" onchange="date=this.value||today;draw()"><input placeholder="Search name or roll" value="${esc(q)}" onchange="q=this.value;draw()"><button onclick="addClass()">Add class</button><button onclick="addStu()">Add student</button><button onclick="allP()">All present</button><label><input type="checkbox" id="w" ${window.warn?'checked':''} onchange="warn=this.checked;draw()">5+ absences only</label>${tools}`;
+h=cls?table(['Roll','Name',date,'Present','Late','Absent','Attendance %','Warning',''],D.cls[cls].map((s,i)=>{const c={P:0,L:0,A:0};Object.values(s.a).forEach(v=>{v=v.toUpperCase();if(v in c)c[v]++});if(window.warn&&c.A<5||!(s.n+s.r).toLowerCase().includes(q.toLowerCase()))return'';const all=c.P+c.L+c.A,m=(s.a[date]||'').toUpperCase(),w=isOff(s)?'STRUCK OFF':c.A>=7?'Warning 2':c.A>=5?'Warning 1':'';return`<tr><td>${esc(s.r)}</td><td class="n">${esc(s.n)}</td><td class="${m}"><select onchange="mark(${i},this.value)">${opt([...new Set(['','P','A','L','LEAVE',m])],m)}</select></td><td>${c.P}</td><td>${c.L}</td><td>${c.A}</td><td>${all?Math.round(100*(c.P+c.L)/all):''}</td><td class="${w?'A':''}">${w}</td><td><button onclick="prof=${i};draw()">Profile</button><button onclick="delStu(${i})">Delete</button></td></tr>`}).join('')):'<p>No classes yet. Upload your Excel files above.</p>';
+}else if(tab=='Absentee record'){
+b=`<input type="date" value="${date}" onchange="date=this.value||today;draw()">${tools}`;
+h=table(['Sr','Section','Class incharge','Strength','Absentees','Leaves','Struck off','Present','%','Roll no of absentees','Roll no of leaves','Struck off rolls','Sign'],Object.entries(D.cls).map(([c,l],i)=>{const off=l.filter(isOff),on=l.filter(x=>!isOff(x)),g=v=>on.filter(x=>(x.a[date]||'').toUpperCase()==v),A=g('A'),Lv=[...g('LEAVE'),...g('SL')],P=g('P').length+g('L').length,R=a=>a.map(x=>esc(x.r.split('-').pop())).join(', ');return`<tr><td>${i+1}</td><td>${esc(c)}</td><td><input value="${esc(D.inc[c])}" onchange="D.inc[cls=${esc(JSON.stringify(c))}]=this.value;save()"></td><td>${l.length}</td><td>${A.length}</td><td>${Lv.length}</td><td>${off.length}</td><td>${P}</td><td>${P?Math.round(100*P/on.length):''}</td><td>${R(A)}</td><td>${R(Lv)}</td><td>${R(off)}</td><td></td></tr>`}).join(''));
+}else if(tab=='Reports'){
+b=`From<input type="date" value="${from}" onchange="from=this.value;draw()">To<input type="date" value="${date}" onchange="date=this.value||today;draw()">${tools}<button onclick="full()">Export all daily records</button>`;
+h=table(['Teacher','Subject','Present','Absent','Leave','Daybook missed','DCCR missed','Lecture late (min)','Test late (min)','Lectures','Delivered','Absentee record missed','Calls made','Calls attended'],D.t.map(t=>{const x=Object.keys(D.day).filter(d=>d>=from&&d<=date).map(d=>rec(d,t.id)),n=(k,v)=>x.filter(r=>r[k]==v).length,u=k=>x.reduce((a,r)=>a+(+r[k]||0),0);return`<tr><td class="n">${esc(t.n)}</td>`+[esc(t.s),n('st','P'),n('st','A'),n('st','L'),n('book','NO'),n('dccr','NO'),u('late'),u('test'),u('total'),u('done'),n('abs','NO'),u('calls'),u('ans')].map(v=>`<td>${v}</td>`).join('')+'</tr>'}).join(''));
 }else if(tab=='Teachers'){
 b='<button onclick="addT()">Add teacher</button>';
 h=table(['Sr','Name','Subject',''],D.t.map((t,i)=>`<tr><td>${i+1}</td><td><input value="${esc(t.n)}" onchange="D.t[${i}].n=this.value;save()"></td><td><input value="${esc(t.s)}" onchange="D.t[${i}].s=this.value;save()"></td><td><button onclick="delT(${i})">Delete</button></td></tr>`).join(''));
-}else h='<p>Import student attendance Excel (internet needed)<br><input type="file" accept=".xlsx,.xls,.csv" onchange="imp(this.files[0])"></p><p><button onclick="backup()">Download backup</button></p><p>Restore backup<br><input type="file" accept=".json" onchange="restore(this.files[0])"></p><p>Data stays in this browser on this computer. Back up weekly.</p>';
+}else h='<p>Import student, ERP or attendance Excel (internet needed)<br><input type="file" multiple accept=".xlsx,.xls,.csv" onchange="impAll(this.files)"></p><p>Import old teacher performance files<br><input type="file" multiple accept=".xlsx,.xls" onchange="impT(this.files)"></p><p><button onclick="backup()">Download backup</button></p><p>Restore backup<br><input type="file" accept=".json" onchange="restore(this.files[0])"></p><p>Data stays in this browser on this computer. Back up weekly.</p>';
 $('#bar').innerHTML=b;$('#m').innerHTML=h}
 function set(id,k,v){((D.day[date]??={})[id]??={})[k]=v;save();draw()}
 function allOk(){D.t.forEach(t=>{const r=(D.day[date]??={})[t.id]??={};r.st||='P';if(r.st=='P'){r.book||='OK';r.dccr||='OK'}});save();draw()}
@@ -59,13 +87,42 @@ function addStu(){if(!cls)return addClass();const r=prompt('Roll no'),n=r&&promp
 function delStu(i){if(confirm('Delete student?')){D.cls[cls].splice(i,1);save();draw()}}
 function addT(){const n=prompt('Teacher name'),s=n&&prompt('Subject');if(n){D.t.push({id:Date.now(),n,s:s||''});save();draw()}}
 function delT(i){if(confirm('Delete teacher?')){D.t.splice(i,1);save();draw()}}
-async function imp(f){if(!f||!window.XLSX)return alert('Internet needed for import');const wb=XLSX.read(await f.arrayBuffer());let n=0;
-wb.SheetNames.forEach(name=>{const g=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true}),h=g.findIndex(r=>r.some(x=>/roll/i.test(x)));if(h<0)return;
-const rc=g[h].findIndex(x=>/roll/i.test(x)),nc=g[h].findIndex(x=>/name/i.test(x)),dates=[];
+let prof=null,from=today.slice(0,8)+'01';
+const absN=s=>Object.values(s.a).filter(v=>v.toUpperCase()=='A').length,isOff=s=>s.off||absN(s)>8;
+const key=x=>String(x).toUpperCase().replace(/PROF|[^A-Z0-9]/g,'');
+function profile(){const s=D.cls[cls][prof],c={};Object.values(s.a).forEach(v=>c[v]=(c[v]||0)+1);const A=absN(s);
+$('#bar').innerHTML=`<button onclick="prof=null;draw()">Back</button><button onclick="print()">Print / PDF</button>`;
+const f=(k,l)=>`<tr><td class="n">${l}</td><td><input value="${esc(s[k])}" onchange="edit('${k}',this.value)"></td></tr>`;
+$('#m').innerHTML=`<h2>${esc(s.n)} (${esc(s.r)}) ${esc(cls)}</h2><table>${f('n','Name')}${f('f','Father')}${f('ph','Phone')}${f('erp','ERP #')}${f('pw','ERP password')}${f('rem','Remarks')}</table>
+<p><label><input type="checkbox" ${s.off?'checked':''} onchange="edit('off',this.checked)">Struck off manually</label></p>
+<p>Present ${c.P||0}, Late ${c.L||0}, Absent ${A}. Status: ${isOff(s)?'STRUCK OFF':A>=7?'Warning 2':A>=5?'Warning 1':'OK'}</p>
+<p><button onclick="log()">Add call or warning</button></p>${table(['Date','Type','Answered','Remarks'],(s.log||[]).map(x=>`<tr>${x.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''))}
+<h3>Attendance</h3><p>${Object.entries(s.a).sort().map(([d,v])=>esc(d+' '+v)).join(', ')}</p>`}
+function edit(k,v){D.cls[cls][prof][k]=v;save();draw()}
+function log(){const t=prompt('Type: Call or Warning','Call'),a=t&&prompt('Answered? Yes / No','Yes'),m=a!=null&&t&&prompt('Remarks','');if(m!=null&&m!==false){(D.cls[cls][prof].log??=[]).push([date,t,a,m]);save();draw()}}
+const books=async f=>XLSX.read(await f.arrayBuffer());
+const grid=ws=>XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+async function impAll(files){if(!window.XLSX)return alert('Internet needed for import');let n=0,u=0;
+for(const f of files){const wb=await books(f);wb.SheetNames.forEach(name=>{const g=grid(wb.Sheets[name]),h=g.findIndex(r=>r.some(x=>/roll/i.test(x)));if(h<0)return;
+const col=re=>g[h].findIndex(x=>re.test(x)),rc=col(/roll/i),nc=col(/student.*name|^\s*name/i),fc=col(/father/i),ec=col(/erp/i),pc=col(/password/i),dates=[];
 (g[h+1]||[]).forEach((x,c)=>{if(x>40000&&x<60000)dates[c]=new Date((x-25569)*864e5).toISOString().slice(0,10)});
-const list=D.cls[name]??=[];
-g.slice(h+1).forEach(r=>{if(!r[rc]||!r[nc])return;let s=list.find(s=>s.r==r[rc]);if(!s){list.push(s={r:String(r[rc]),n:String(r[nc]).trim(),a:{}});n++}dates.forEach((d,c)=>{if(typeof r[c]=='string'&&r[c].trim())s.a[d]=r[c].trim().toUpperCase()})})});
-save();alert(n+' students imported');tab='Students';draw()}
+const cn=Object.keys(D.cls).find(k=>key(k)==key(name))||name;
+g.slice(h+1).forEach(r=>{const roll=String(r[rc]).trim(),nm=String(r[nc]??'').trim();if(!roll||!nm||/roll/i.test(roll))return;
+let s=Object.values(D.cls).flat().find(s=>key(s.r)==key(roll));if(s)u++;else{(D.cls[cn]??=[]).push(s={r:roll,n:nm,a:{}});n++}
+[['f',fc],['erp',ec],['pw',pc]].forEach(([k,c])=>{if(c>=0&&r[c]!=='')s[k]=String(r[c])});
+dates.forEach((d,c)=>{if(typeof r[c]=='string'&&r[c].trim())s.a[d]=r[c].trim().toUpperCase()})})})}
+save();alert(n+' added, '+u+' updated');tab='Students';draw()}
+async function impT(files){if(!window.XLSX)return alert('Internet needed for import');let n=0;const M='JAN,FEB,MAR,APR,MAY,JUN,JUL,AUG,SEP,OCT,NOV,DEC'.split(',');
+for(const f of files){const wb=await books(f);wb.SheetNames.forEach(name=>{const k=/TEST/i.test(name)?'test':/COLLEGE|LATE/i.test(name)?'late':/DAY ?BOOK/i.test(name)?'book':/DCCR/i.test(name)?'dccr':/ABSENT/i.test(name)?'st':'';if(!k)return;
+const g=grid(wb.Sheets[name]),h=g.findIndex(r=>r.some(x=>/teacher/i.test(x)&&/name/i.test(x)));if(h<0)return;
+const m=g.slice(0,h).join(' ').toUpperCase().match(/MONTH OF\s+([A-Z]{3})[A-Z]*\s*-\s*[A-Z]+\s*(\d{2,4})/);if(!m)return;
+const m0=M.indexOf(m[1]),y=(+m[2]%100)+2000-(m0==11?1:0),nc=g[h].findIndex(x=>/name/i.test(x));
+g.slice(h+1).forEach(r=>{const nm=String(r[nc]).trim();if(!/PROF/i.test(nm))return;let t=D.t.find(t=>key(t.n)==key(nm));if(!t)D.t.push(t={id:Date.now()+Math.random(),n:nm,s:String(r[nc+1]||'')});
+g[h].forEach((d,c)=>{if(typeof d!='number'||d<1||d>31)return;let v=String(r[c]).trim().toUpperCase();if(!v||v=='SUNDAY')return;
+const rc=((D.day[iso(new Date(y,d>=26?m0:m0+1,d))]??={})[t.id]??={});
+if(k=='late'||k=='test'){if(!+v)return;rc[k]=+v}else if(k=='st'){if(!/^(P|A|L)$/.test(v))return;rc.st=v}else if(v=='Y'||v=='N')rc[k]=v=='Y'?'OK':'NO';else if(v=='L')rc.st='L';else return;n++})})})}
+save();alert(n+' teacher entries imported');draw()}
+function full(){const rows=Object.keys(D.day).filter(d=>d>=from&&d<=date).sort().flatMap(d=>D.t.filter(t=>D.day[d][t.id]).map(t=>({Date:d,Teacher:t.n,Subject:t.s,...D.day[d][t.id]})));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Daily');XLSX.writeFile(wb,'records '+from+' to '+date+'.xlsx')}
 function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)]));a.download='kips-backup-'+today+'.json';a.click()}
 async function restore(f){try{const x=JSON.parse(await f.text());if(!x.t||!x.cls)throw 0;if(confirm('Replace all current data?')){D=x;save();draw()}}catch(e){alert('Not a valid backup file')}}
 draw();
