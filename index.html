@@ -65,7 +65,7 @@ let D={t:seed.split(',').map((x,i)=>({id:i+1,n:'Prof. '+x.split(':')[0],s:x.spli
 try{D=JSON.parse(localStorage.getItem(KEY))||D}catch(e){}
 firebase.initializeApp({apiKey:"AIzaSyDsF92m12I4Bp6urIX7FS4TlfqmYoYMABM",authDomain:"kips-portal.firebaseapp.com",projectId:"kips-portal",appId:"1:87412677147:web:51258960092ef5b15036be"});
 const col=firebase.firestore().collection('kips');let ready=false,sent={};
-const parts=()=>{const o={meta:{t:D.t,inc:D.inc||{}}};for(const d in D.day)(o['day_'+d.slice(0,7)]??={})[d]=D.day[d];for(const c in D.cls)o['cls_'+encodeURIComponent(c)]=D.cls[c];return o};
+const parts=()=>{const o={meta:{t:D.t,inc:D.inc||{},sum:D.sum||{}}};for(const d in D.day)(o['day_'+d.slice(0,7)]??={})[d]=D.day[d];for(const c in D.cls)o['cls_'+encodeURIComponent(c)]=D.cls[c];return o};
 function push(){if(!ready)return;for(const[k,v]of Object.entries(parts())){const j=JSON.stringify(v);if(sent[k]!==j){sent[k]=j;col.doc(k).set({j}).catch(e=>{delete sent[k];alert('Cloud save failed: '+e.message)})}}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}push()};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -375,5 +375,59 @@ const st=s=>isOff(s)?'⛔ Struck off':({P:'✅ Present',L:'✅ Late',A:'🚫 Abs
 b.innerHTML=[...stu_().filter(x=>(x.s.n+' '+x.s.r).toLowerCase().includes(k)).map(x=>`<button onclick="pick(()=>sprof(${esc(JSON.stringify(x.c))},${x.i}))">🎓 <b>${esc(x.s.n)}</b> ${esc(x.s.r)} · ${esc(x.c)} · ${st(x.s)} · Absent ${absN(x.s)}</button>`),...D.t.filter(t=>t.n.toLowerCase().includes(k)).map(t=>`<button onclick="pick(()=>tprof(${t.id}))">👨‍🏫 <b>${esc(t.n)}</b> · ${({P:'✅ Present',A:'🚫 Absent',L:'🟡 Leave'})[rec(today,t.id).st]||'⚪ Aaj mark nahi'}</button>`)].slice(0,25).join('')||'<button>Koi record nahi</button>'}
 function pick(f){document.getElementById('gr').innerHTML='';f()}
 new MutationObserver(()=>{document.getElementById('gs').hidden=!!document.querySelector('#em')}).observe(document.querySelector('#m'),{childList:true});
+</script>
+<style>
+tr.lv td,td.lv{background:#fde68a!important}tr.sh td,td.sh{background:#e9d5ff!important}.lk{cursor:pointer;color:#0369a1;text-decoration:underline;font-weight:700}
+.sm{border-collapse:collapse;font:12px Calibri;background:#fff;color:#000;width:100%}.sm td{border:1px solid #000;padding:3px;text-align:center;font-weight:700}.sm .hd{background:#8db4e2}.sm .ti{font-size:22px}.sm .gy{background:#bfbfbf}.sm .so{background:#00b0f0}.sm input{width:100%;min-width:90px;border:0;background:#eef8ff;text-align:center}
+@media print{.sm td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+<script>
+tabs.push('Student summary');EM.push('🧾');
+const snap={};const keep=()=>snap[date]=JSON.stringify(D.day[date]||{});
+const ok0=allOk;allOk=()=>{keep();ok0()};
+function dccrAll(){keep();D.t.forEach(t=>{const x=(D.day[date]??={})[t.id]??={};if(x.st!='A'&&x.st!='L')x.dccr='OK'});save();draw()}
+function revert(){if(!(date in snap))return alert('Revert ke liye pehle Mark all button dabayen');D.day[date]=JSON.parse(snap[date]);delete snap[date];save();draw()}
+function leave(kind){const T=kind=='t',names=T?D.t.map(t=>t.n):(D.cls[cls]||[]).map(x=>x.r+' | '+x.n);
+frm('🟡 '+(T?'Teacher':'Student')+' leave',[['w',T?'Teacher':'Student','',names],['k','Type','',['Short leave','Long leave','Remove leave']],['a','From','',0,1],['b','To (long leave)','',0],['why','Reason / remarks','',0]],d=>{const A=d.a,B=d.k=='Short leave'?A:d.b||A,days=[];for(let x=new Date(A+'T12:00');iso(x)<=B;x.setDate(x.getDate()+1))if(x.getDay())days.push(iso(x));
+if(d.k!='Remove leave'&&!d.why)return alert('Reason likhna zaroori hai');
+if(T){const t=D.t.find(t=>t.n==d.w);days.forEach(y=>{const x=(D.day[y]??={})[t.id]??={};if(d.k=='Short leave'){x.sh=d.why;x.st||='P'}else if(d.k=='Long leave'){x.st='L';x.why=d.why}else{if(x.st=='L')x.st='';delete x.sh;delete x.why}})}
+else{const s=D.cls[cls].find(x=>x.r+' | '+x.n==d.w);s.sh??={};s.lv??={};days.forEach(y=>{if(d.k=='Short leave'){s.sh[y]=d.why;s.a[y]||='P'}else if(d.k=='Long leave'){s.a[y]='LEAVE';s.lv[y]=d.why}else{if(s.a[y]=='LEAVE')delete s.a[y];delete s.sh[y];delete s.lv[y]}});(s.log??=[]).push([A,d.k,'',(A==B?'':'to '+B+' ')+d.why])}
+save();draw()});
+for(const n of['a','b']){const e=document.querySelector(`#md [name=${n}]`);e.type='date';if(n=='a')e.value=date}}
+function decorate(){const m=document.querySelector('#m'),bar=document.querySelector('#bar'),rows=[...m.querySelectorAll('#tb tr')].slice(1),add=(l,f)=>bar.insertAdjacentHTML('beforeend',`<button onclick="${f}">${l}</button>`);
+m.querySelectorAll('input[type=number]').forEach(e=>{e.type='text';e.inputMode='numeric'});
+const mark=(e,c,t)=>{e.classList.add(c);e.title=t||''};
+if(tab=='Daily report'||G[tab]){add('🟡 Leave entry',"leave('t')");if(tab=='Daily report')add('↩ Revert','revert()');if(tab=='DCCR monthly'&&!fm){add('✅ Yes all','dccrAll()');add('↩ Revert','revert()')}
+const days=G[tab]&&fm?period().map(iso):null;rows.forEach((tr,i)=>{const t=D.t[i];if(!t)return;if(days)days.forEach((d,j)=>{const x=rec(d,t.id),c=tr.cells[3+j];if(x.st=='L')mark(c,'lv',x.why||'Leave');else if(x.sh)mark(c,'sh',x.sh)});else{const x=rec(date,t.id);if(x.st=='L')mark(tr,'lv',x.why||'Leave');else if(x.sh)mark(tr,'sh','Short leave: '+x.sh);const r=x.st=='L'?x.why:x.sh;if(r)tr.cells[1].insertAdjacentHTML('beforeend',`<br><small>🟡 ${esc((x.st=='L'?'Leave: ':'Short leave: ')+r)}</small>`)}})}
+if(tab=='Students'&&prof==null&&D.cls[cls]){add('🟡 Leave entry',"leave('s')");rows.forEach(tr=>{const s=D.cls[cls].find(x=>x.r==tr.cells[0].textContent);if(!s)return;const long=(s.a[date]||'')=='LEAVE',why=long?s.lv?.[date]:s.sh?.[date];if(long)mark(tr,'lv',why);else if(why)mark(tr,'sh',why);if(why)tr.cells[1].insertAdjacentHTML('beforeend',`<br><small>🟡 ${esc((long?'Leave: ':'Short leave: ')+why)}</small>`)})}
+if(tab=='Absentee record')Object.entries(D.cls).forEach(([c,l],i)=>{const td=rows[i]?.cells[11];if(td)td.innerHTML=l.map((x,j)=>isOff(x)?`<span class="lk" onclick="sprof(${esc(JSON.stringify(c))},${j})">${esc(x.r.split('-').pop())}</span>`:'').filter(Boolean).join(', ')})}
+REP[0]=['👨‍🏫','Teacher overall',['Teacher','Subject','Incharge','Present','Absent','Leave','Short leave','Daybook filled','Daybook missed','DCCR filled','DCCR missed','Lectures','Delivered','Late lecture','Late test','Late college','Calls','Answered','Absentee record missed'],()=>D.t.map(t=>{const x=tstat(t.id,inR),y=x.days.map(d=>D.day[d][t.id]);return[t.n,t.s,Object.keys(D.inc||{}).filter(c=>D.inc[c]==t.n).join(', '),x.P,x.A,x.L,y.filter(r=>r.sh).length,x.bk,x.bkn,x.dc,x.dcn,x.tot,x.done,x.late,x.test,x.cl,x.calls,x.ans,y.filter(r=>r.abs=='NO').length]})];
+const rep0=rep;rep=i=>{rep0(i);if(REP[i][2][0]=='Teacher')document.querySelectorAll('#md table tr').forEach((tr,j)=>{const t=D.t.find(t=>t.n==tr.cells[0].textContent);if(j&&t){tr.cells[0].className='lk';tr.cells[0].onclick=()=>tprof(t.id)}})};
+const tp0=tprof;tprof=id=>{tp0(id);const l=Object.keys(D.day).sort().reverse().map(d=>[d,D.day[d][id]]).filter(([d,x])=>x&&(x.sh||x.why));document.querySelector('#md>div').insertAdjacentHTML('beforeend','<h3>Leave reasons</h3>'+T2(['Date','Type','Reason'],l.map(([d,x])=>[d,x.why?'Leave':'Short leave',x.why||x.sh])))};
+const nums=v=>String(v||'').split(/[^0-9]+/).filter(Boolean);
+function sumTable(edit){D.sum??={};const no=c=>+(c.match(/\d+/)||[0])[0],d=date.split('-').reverse().join('-');
+const td=(v,c='',x='')=>`<td class="${c}" ${x}>${v}</td>`;
+const block=(py)=>{const list=Object.keys(D.cls).filter(c=>(no(c)<30)==py).sort((a,b)=>no(a)-no(b)),tot=Array(17).fill(0);let pct=0;
+const rows=list.map((c,i)=>{const v=D.sum[c]||{},l=D.cls[c],roll=x=>+x.r.split('-').pop().slice(-2),out=new Set([...nums(v.left),...nums(v.c2),...nums(v.c3)].map(Number)),on=l.filter(x=>!out.has(roll(x))),off=[...new Set([...on.filter(isOff).map(roll),...nums(v.so).map(Number)])],act=on.filter(x=>!off.includes(roll(x))),m=t=>act.filter(x=>(x.a[date]||'').toUpperCase()==t).length;
+const reg=+v.reg||l.length,a=reg-nums(v.left).length-nums(v.c2).length-nums(v.c3).length,lv=m('LEAVE')+m('SL'),ab=m('A'),pr=a-off.length-lv-ab;
+[[2,reg],[4,nums(v.left).length],[6,nums(v.c2).length],[8,nums(v.c3).length],[10,nums(v.sh).length],[11,a],[13,off.length],[14,lv],[15,ab],[16,pr]].forEach(([k,n])=>tot[k]+=n);
+const cell=(k,show)=>td(edit?`<input value="${esc(v[k]??'')}" placeholder="${esc(show)}" onchange="sumSet(${esc(JSON.stringify(c))},'${k}',this.value)">`:esc(v[k]||show));
+return{i,h:td(i+1)+td(esc(c.replace(/\s*-\s*|\s+/,'-')))+cell('reg',reg)+cell('left','0')+td(nums(v.left).length)+cell('c2','0')+td(nums(v.c2).length)+cell('c3','0')+td(nums(v.c3).length)+cell('sh','0')+td(nums(v.sh).length)+td(a)+cell('so',off.join(',')||'0')+td(off.length)+td(lv)+td(ab)+td(pr)}});
+pct=tot[11]?Math.round(100*(tot[14]+tot[15])/tot[11]):0;
+const H=['Sr.#','Section','Total REGISTRATED ROLL NO','Left Roll#','TOTAL',py?'SHIFTED TO LHR CAM':'DOUBT FULL','TOTAL',py?'DISCIPLINE CHANGE ROLL NO.':'PERMANENT ABSENT','TOTAL','SHIFTED TO','TOTAL','ACTIVE STRENGTH','STRUCK OFF NO','TOTAL','Leave','Absent Today','Total Present','ABSENT PERCENTAGE'];
+return`<tr>${td('KIPS COLLEGE SHEIKHUPURA','hd ti','colspan="18"')}</tr><tr>${td('DAILY STUDENT SUMMARY REPORT '+(py?'PFY 26-28':'SY 25-27'),'hd','colspan="11"')}${td('SEND UP','hd','colspan="2"')}${td('Dated '+d,'hd','colspan="3"')}${td('','hd')}${td('','hd')}</tr><tr>${H.map((h,i)=>td(h,i==12?'so':'gy')).join('')}</tr>`+rows.map(r=>`<tr>${r.h}${r.i?'':td(pct+'%','',`rowspan="${rows.length+1}"`)}</tr>`).join('')+`<tr>${td('Total','gy','colspan="2"')}${[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].map(k=>td([3,5,7,9,12].includes(k)?'':tot[k],'gy')).join('')}</tr>`};
+return`<table class="sm" id="tb">${block(true)}${block(false)}</table>`}
+function sumSet(c,k,v){(D.sum[c]??={})[k]=v;save();later()}
+async function sumXl(){if(!window.XLSX?.style_version)await new Promise((y,n)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';e.onload=y;e.onerror=()=>{alert('Internet needed');n()};document.head.append(e)});
+const box=document.createElement('div');box.innerHTML=sumTable(false);const t=box.firstChild,ws=XLSX.utils.table_to_sheet(t,{raw:true}),used={},b={style:'thin'};
+[...t.rows].forEach((tr,r)=>{let c=0;for(const e of tr.cells){while(used[r+','+c])c++;const fill={hd:'8DB4E2',gy:'BFBFBF',so:'00B0F0'}[e.className.split(' ')[0]];for(let i=0;i<e.rowSpan;i++)for(let j=0;j<e.colSpan;j++){used[r+i+','+(c+j)]=1;const k=XLSX.utils.encode_cell({r:r+i,c:c+j});ws[k]??={t:'s',v:''};ws[k].s={font:{bold:true,sz:e.classList.contains('ti')?20:10},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:{top:b,bottom:b,left:b,right:b},...(fill?{fill:{fgColor:{rgb:fill}}}:{})}}c+=e.colSpan}});
+ws['!cols']=[5,11,13,16,7,16,7,18,7,15,7,10,14,7,7,8,8,13].map(wch=>({wch}));const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,ws,'Summary');XLSX.writeFile(w,'daily_student_summary '+date+'.xlsx')}
+const draw6=draw;draw=function(){draw6();if(tab=='Student summary'){document.querySelector('#bar').innerHTML=dayIn()+'<button onclick="print()">🖨 Print / PDF</button><button onclick="sumXl()">📗 Export Excel</button><span>Roll numbers comma se likhen</span>';document.querySelector('#m').innerHTML=`<div class="w">${sumTable(true)}</div>`}decorate()};
+const F='#m input:not([type=file]):not([type=date]):not([type=checkbox]):not(.big),#m select,#m .pl';
+document.addEventListener('keydown',e=>{const el=e.target,dir={Enter:[1,0],ArrowDown:[1,0],ArrowUp:[-1,0],ArrowRight:[0,1],ArrowLeft:[0,-1]}[e.key],td=el.closest?.('#m td');if(!dir||!td||(e.key=='Enter'&&el.tagName=='BUTTON'))return;
+const[dr,dc]=dir;if(dc&&el.tagName=='INPUT'&&(dc>0?el.selectionStart<el.value.length:el.selectionEnd>0))return;
+const table=td.closest('table'),rows=[...table.rows],get=x=>x?.querySelector('input,select,.pl button.on,.pl button');let r=td.parentNode.rowIndex,c=td.cellIndex,n;
+for(;;){r+=dr;c+=dc;const cell=rows[r]?.cells[c];if(!cell)break;if(get(cell)){n=[r,c];break}}
+e.preventDefault();if(!n)return;el.blur();setTimeout(()=>{const x=get(document.querySelectorAll('#m table')[0]?.rows[n[0]]?.cells[n[1]]);x?.focus();x?.select?.()},40)});
 </script>
 </body></html>
